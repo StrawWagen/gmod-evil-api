@@ -15,6 +15,7 @@ Every feature of this API is as isolated as possible, and the goal is to make th
 - Soul digestion: keep track of how each player gets away from something, and hand it all over once it eats them
 - Damage and hitboxes: let a body made of many pieces get hurt by bullets, explosions, fire, props and anything else, through the normal damage hooks, with per kind damage settings
 - Stomachs: an append-only list of everything something has eaten, with a context menu to look inside it in game
+- Level of detail: judge detail by pixels on screen, so zoom counts, and share one quality that eases down when the evil mods are slowing a frame
 
 ## Using it
 
@@ -245,3 +246,31 @@ Evil.StomachView({
 - **Owner methods:** on the server, `ENT:EvilStomachSummary()` returns a table that reaches the client as `view.summary`, and `ENT:EvilStomachProgress()` returns `{ { n, 0 to 1 }, ... }` for victims still going down.
 - **View:** `columns` are `{ name, width, function(v, view) return text, sort end }`. `refresh` runs before every redraw of the rows, `summary` draws below the header line (from y 42), `info` adds lines under the selected victim with `view:Pair(label, value, color)` and `view:Heading(text)`. `view:Share(v)` is how far down a victim is from 0 to 1. Any soul digestion `tricks` on a record show up on their own.
 - **Hooks:** `EvilSwallowed(owner, victim)`, `EvilDigested(owner, victim)`.
+
+### Level of detail
+
+Client only. Pick how much to draw by how big something looks, not how far away it is.
+
+```lua
+local BANDS = {
+	{ px = 40, sides = 6, gap = 0 },
+	{ px = 0, sides = 3, gap = 0.1 },
+}
+
+function ENT:Draw()
+	local start = SysTime()
+	local band = self.Band
+	if Evil.MainView() then
+		band = Evil.Band(self, Evil.Pixels(self:GetPos(), self.Height), BANDS)
+		self.Band = band
+	end
+	-- draw with band.sides
+	Evil.Cost("thing", SysTime() - start)
+end
+```
+
+- **Pixels:** `Evil.Pixels(pos, width)` is how many pixels across `width` units at `pos` look. Zoom is counted in. `Evil.PixelsAt(x, y, z, width)` takes plain numbers.
+- **Bands:** rows in order of falling `px`, the last at 0. `Evil.Band(thing, px, bands)` gives the first row `px` fits, and has to get a little past a line to switch so slow zooms don't flicker. Any fields past `px` are yours.
+- **Other views:** `Evil.MainView(depth, sky, sky3d)` is false in mirrors and cameras. Keep the band the player's view chose, and don't move anything along in theirs.
+- **Quality:** report draw time with `Evil.Cost(name, seconds)`. When the frame rate is low and the evil mods take a real share of the frame, `Evil.Quality()` eases down and `Evil.Pixels` shrinks with it, so the smallest things on screen lose detail first. It eases back once the frame rate recovers. `evil_cost 1` shows each mod's cost and the quality.
+- **Culling by hand:** `Evil.GetScreen()` while drawing gives the view as numbers: origin, forward, right and up, the half-angle tangents and `pxPerUnit`. `Evil.Screen` is the same table as last frame left it, for outside render hooks. `evil_view_check 1` checks the zoom maths.
