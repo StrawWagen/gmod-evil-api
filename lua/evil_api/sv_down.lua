@@ -29,6 +29,17 @@ local function Dress(rag, ent)
 	if ent.GetPlayerColor then rag:SetNW2Vector("EvilColor", ent:GetPlayerColor()) end
 end
 
+-- Same model, so bone indices line up.
+local function CopyBones(rag, ent)
+	if not ent:HasBoneManipulations() then return end
+	for bone = 0, ent:GetBoneCount() - 1 do
+		rag:ManipulateBoneScale(bone, ent:GetManipulateBoneScale(bone))
+		rag:ManipulateBonePosition(bone, ent:GetManipulateBonePosition(bone))
+		rag:ManipulateBoneAngles(bone, ent:GetManipulateBoneAngles(bone))
+		rag:ManipulateBoneJiggle(bone, ent:GetManipulateBoneJiggle(bone))
+	end
+end
+
 local function Posed(ent, bone)
 	if not bone or bone < 0 or not (ent:BoneHasFlag(bone, BONE_USED_BY_HITBOX) or ent:BoneHasFlag(bone, BONE_USED_BY_ATTACHMENT)) then return end
 	local m = ent:GetBoneMatrix(bone)
@@ -198,6 +209,7 @@ function Evil.Down(ent, push, time)
 		return
 	end
 	rag:SetCollisionGroup(COLLISION_GROUP_WEAPON)
+	CopyBones(rag, ent)
 	Pose(rag, ent, ent:GetVelocity() + push)
 	if not Evil.Claim(ent, rag, { loose = true, release = Release }) then
 		rag:Remove()

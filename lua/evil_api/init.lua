@@ -36,6 +36,7 @@ if SERVER then
 	include("evil_api/sv_soul.lua")
 	include("evil_api/sv_hitbox.lua")
 	include("evil_api/sv_stomach.lua")
+	include("evil_api/sv_nest.lua")
 else
 	include("evil_api/cl_view.lua")
 	include("evil_api/cl_lod.lua")

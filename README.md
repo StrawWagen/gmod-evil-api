@@ -16,6 +16,7 @@ Every feature of this API is as isolated as possible, and the goal is to make th
 - Damage and hitboxes: let a body made of many pieces get hurt by bullets, explosions, fire, props and anything else, through the normal damage hooks, with per kind damage settings
 - Stomachs: an append-only list of everything something has eaten, with a context menu to look inside it in game
 - Level of detail: judge detail by pixels on screen, so zoom counts, and share one quality that eases down when the evil mods are slowing a frame
+- Eggs and nests: a base egg that glues to walls, cracks, hatches and bursts, and a nest finder whose young come back to lay where they hatched
 
 ## Using it
 
@@ -274,3 +275,44 @@ end
 - **Other views:** `Evil.MainView(depth, sky, sky3d)` is false in mirrors and cameras. Keep the band the player's view chose, and don't move anything along in theirs.
 - **Quality:** report draw time with `Evil.Cost(name, seconds)`. When the frame rate is low and the evil mods take a real share of the frame, `Evil.Quality()` eases down and `Evil.Pixels` shrinks with it, so the smallest things on screen lose detail first. It eases back once the frame rate recovers. `evil_cost 1` shows each mod's cost and the quality.
 - **Culling by hand:** `Evil.GetScreen()` while drawing gives the view as numbers: origin, forward, right and up, the half-angle tangents and `pxPerUnit`. `Evil.Screen` is the same table as last frame left it, for outside render hooks. `evil_view_check 1` checks the zoom maths.
+
+### Eggs
+
+An egg for your creature is the base egg with a few fields and methods filled in.
+
+```lua
+ENT.Base = "evil_egg"
+ENT.Model = "models/hunter/misc/sphere075x075.mdl"
+ENT.EggRest = 18 -- its radius, its centre sits this far off what it rests on
+ENT.ShellTint = Vector(0.4, 0.1, 0.13)
+ENT.ShellBump = "models/flesh_nrm"
+
+function ENT:EggTime() return 60 end
+function ENT:IsKin(ent) return ent:GetClass() == "my_creature" end
+function ENT:HatchOut(at, normal) --[[ spawn it, return it ]] end
+```
+
+- **What it does:** glues to walls and ceilings until knocked, grabbed or shot loose, eats bones thrown at it, cracks and wobbles for `CrackingFor` seconds, then hatches and splatters the spot it hatched in. Broken, it bursts with big splats, goop and its shell in pieces.
+- **Fill in:** `EggTime`, `IsKin`, `AtCap` (holds the hatch back), `HatchSpot(normal)` (its middle by default, nil to wait), `HatchOut(at, normal)`, `BreakOut(pos, up)`, `OnEggGone()` (once, before it goes), `OnCrack()` (true to skip the wobble).
+- **Tune:** `EggHealth`, `EggMass`, `ShellSurface`, `KnockSounds`, `NeverGlues`, `HurtSpeed` and `ImpactDamage` (health lost per unit of speed over it), `HatchDecals`, `HatchDecalCount`, `Blood`, and the `Shell` fields for its look.
+- **Drawing it elsewhere:** `egg:EggShell()` on the client is its shell material, for `SetMaterial("!" .. mat:GetName())`.
+
+### Nests
+
+Server only. Where a creature lays, and the lineage that brings its young back to lay there.
+
+```lua
+Evil.Nest.Install(ENT, {
+	radius = 18,
+	egg = "my_creature_egg",
+	debug = "my_creature_debug_eggs",
+	Enabled = function() return true end,
+	Pose = function(self) return self:GetPos(), self.Up, self.Height end,
+	Busy = function(self) end,
+	Walk = function(self, pos) self.Goal = pos end,
+})
+```
+
+- **Calling it:** set `self.EggReady` when it has eaten. `ENT:EggCheck(now)` lays as it walks past a good spot, `ENT:EggSeek(now, ...)` walks it home or to a nest it picked, and returns true while it is walking. Anything after `now` goes on to `Walk`.
+- **Lineage:** an egg carries `NestPos`, set its creature's `Home` to it in `HatchOut`. A creature with a home lays there. A home being watched with no eggs left is lost, and it founds another.
+- **Spots:** secluded ones, tucked in, roofed over and out of sight. `debug` names a convar that reports every spot tried, with `developer 1` for the drawings.
