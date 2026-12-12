@@ -7,7 +7,7 @@
 --
 -- Start with Evil.Pixels and Evil.Band, the quality controller at the bottom ties it together.
 
-local QUALITY_FPS = { 40, 55 } -- below the first quality eases down, if the evil mods are a real share of the frame. Above the second it eases back
+local QUALITY_FPS = { 30, 40 } -- below the first quality eases down, if the evil mods are a real share of the frame. Above the second it eases back
 local QUALITY_SHARE = 0.15 -- share of the frame the evil mods have to be taking before cutting them is worth it
 local QUALITY_FLOOR = 0.3
 local QUALITY_DROP, QUALITY_RISE = 0.4, 0.15 -- per second, slow so nothing pops
@@ -128,6 +128,24 @@ end
 function Evil.Pixels(pos, width)
 	local x, y, z = pos:Unpack()
 	return Evil.PixelsAt(x, y, z, width)
+end
+
+--[[---------------------------------------------------------
+	Evil.OnScreen
+	Whether any of a sphere is inside the player's view. For mirrors and cameras, which see
+	somewhere else, don't cull with it, see Evil.MainView.
+	@param x, y, z: The sphere's middle.
+	@param radius: Units.
+	@return boolean
+--]]---------------------------------------------------------
+function Evil.OnScreen(x, y, z, radius)
+	Refresh()
+	local s = screen
+	local dx, dy, dz = x - s.x, y - s.y, z - s.z
+	local depth = s.fx * dx + s.fy * dy + s.fz * dz
+	if depth < -radius then return false end
+	if math.abs(s.rx * dx + s.ry * dy + s.rz * dz) - depth * s.tanH > radius * s.secH then return false end
+	return math.abs(s.ux * dx + s.uy * dy + s.uz * dz) - depth * s.tanV <= radius * s.secV
 end
 
 local chosen = setmetatable({}, { __mode = "k" }) -- band table to { thing = row index }
